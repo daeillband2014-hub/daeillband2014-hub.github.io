@@ -83,7 +83,7 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
 <div class="webhdr"><a href="../">생활 계산기 · 운세 모음</a><a class="all" href="../">전체 보기 →</a></div>
 <div id="app">
 <h1>고향사랑기부제 세액공제 계산기</h1>
-<p class="desc">10만원까지는 전액, 10만원 초과 20만원까지 40%, 그 위는 15%(특별재난지역 30%)를 소득세에서 공제하고 지방소득세 10%를 더 뺍니다. 2026년 1월 1일 이후 기부분 기준입니다.</p>
+<p class="desc" id="gh-desc">10만원까지는 전액, 10만원 초과 20만원까지 40%, 그 위는 15%(특별재난지역 30%)를 소득세에서 공제하고 지방소득세 10%를 더 뺍니다. 2026년 1월 1일 이후 기부분 기준입니다.</p>
 <div class="tool">
 <div id="gh-tool" class="wt">
 <p class="wt-h">고향사랑기부제 세액공제 계산</p>
@@ -91,9 +91,12 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
 <input type="number" id="gh-amt" inputmode="numeric" min="1" max="20000000" placeholder="예: 100000">
 <div class="wt-chips" id="gh-chips"><button type="button" data-v="100000">10만원</button><button type="button" data-v="200000">20만원</button><button type="button" data-v="300000">30만원</button><button type="button" data-v="500000">50만원</button><button type="button" data-v="1000000">100만원</button></div>
 <label class="ck"><input type="checkbox" id="gh-dis"> 특별재난지역으로 선포된 지방자치단체에 선포일부터 3개월 안에 기부</label>
+<div id="gh-zonebox" style="display:none"><label for="gh-zone">기부받는 지방자치단체의 권역 (2027년 기부분)</label>
+<select id="gh-zone"><option value="12" selected>지방우대권역 1·2권역 등 — 10만~20만원 40%, 초과 15%</option><option value="3">지방우대권역 3권역 등 — 10만~20만원 50%, 초과 15%</option><option value="4">지방우대권역 4권역 등 — 10만~20만원 50%, 초과 25%</option></select>
+<p class="wt-s">어느 지방자치단체가 어느 권역인지는 시행령으로 정합니다. 2026년 12월 25일에 확인한 시행령에는 아직 없어, 모르면 1·2권역(가장 낮은 공제율)으로 두세요.</p></div>
 <button type="button" id="gh-go" class="wt-btn">계산하기</button>
 <div id="gh-out" aria-live="polite"></div>
-<p class="wt-s" style="margin-top:12px">조세특례제한법 제58조(2026년 1월 1일 이후 기부분)와 지방세특례제한법 제167조의2 기준입니다. 특정 지역이나 답례품을 권하지 않습니다. 입력값은 저장하지 않습니다.</p>
+<p class="wt-s" style="margin-top:12px"><span id="gh-basis">조세특례제한법 제58조(2026년 1월 1일 이후 기부분)와 지방세특례제한법 제167조의2 기준입니다.</span> 특정 지역이나 답례품을 권하지 않습니다. 입력값은 저장하지 않습니다.</p>
 </div>
 <script>
 (function(){
@@ -110,6 +113,27 @@ function credit(d, disaster){
   var natR = Math.round(nat), locR = Math.round(nat * 0.10);
   return { a: a, b: b, c: c, nat: natR, loc: locR, total: natR + locR };
 }
+/* ── 2027년 기부분 ── 조세특례제한법 제58조제1항(법률 제22152호, 2026. 12. 22. 공포 · 2027. 1. 1. 시행)
+   부칙 제51조: 시행 전(2026. 12. 31.까지) 기부분은 종전 규정 → 위 credit 그대로.
+   제2호 10만~20만원: 가목(1·2권역 등) 40%, 나목(3·4권역 등) 50%
+   제3호 20만원 초과: 가목(1·2권역 등) 15%, 나목(3권역 등) 15%, 다목(4권역 등) 25%. 특별재난지역은 모두 30%.
+   권역별 지방자치단체 목록은 대통령령 — 2026-12-25 현재 공포 전이라 사용자가 고르게 한다.
+   지방소득세 10%(지방세특례제한법 제167조의2제1항)는 법률 제12955호 부칙 제2조가 2026. 12. 31.까지로 한정한다.
+   2026-12-25 현재 연장 공포가 없어 2027년 기부분은 합계에 넣지 않고 따로 적는다. 연장이 공포되면 LOC_2027 만 true 로 바꾼다. */
+var LOC_2027 = false;
+var ZONE = { '12': { mid: 0.40, top: 0.15, name: '1·2권역 등' }, '3': { mid: 0.50, top: 0.15, name: '3권역 등' }, '4': { mid: 0.50, top: 0.25, name: '4권역 등' } };
+function credit27(d, disaster, zone){
+  var z = ZONE[zone] || ZONE['12'];
+  var a = Math.min(d, T1) * 100 / 110;
+  var b = Math.max(0, Math.min(d, T2) - T1) * z.mid;
+  var c = Math.max(0, Math.min(d, MAX_YEAR) - T2) * (disaster ? 0.30 : z.top);
+  var nat = a + b + c;
+  var natR = Math.round(nat), locR = Math.round(nat * 0.10);
+  return { a: a, b: b, c: c, nat: natR, loc: locR, total: natR + (LOC_2027 ? locR : 0), mid: z.mid, top: disaster ? 0.30 : z.top, zname: z.name };
+}
+/* 날짜 판정은 한국 시각(KST, UTC+9) 한 곳에서 한다. 2027-01-01 00:00 KST 부터 2027년 기부분으로 계산한다. */
+var KST_YEAR = new Date(Date.now() + 9 * 3600 * 1000).getUTCFullYear();
+var Y27 = KST_YEAR >= 2027;
 function won(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원'; }
 function man(n){
   n = Math.round(n);
@@ -124,18 +148,21 @@ function run(){
   var dis = document.getElementById('gh-dis').checked;
   if (d <= 0) { out.innerHTML = '<div class="wr"><p class="wr-err">기부할 금액을 원 단위로 넣으세요(예: 100000).</p></div>'; return; }
   if (d > MAX_YEAR) { out.innerHTML = '<div class="wr"><p class="wr-err">한 사람이 1년에 기부할 수 있는 금액은 2천만원까지입니다(고향사랑 기부금에 관한 법률 제8조제3항).</p></div>'; return; }
-  var C = credit(d, dis), gift = Math.floor(d * GIFT_RATE), net = d - C.total, netG = net - gift;
+  var zone = Y27 ? document.getElementById('gh-zone').value : '';
+  var calcOne = function(x){ return Y27 ? credit27(x, dis, zone) : credit(x, dis); };
+  var C = calcOne(d), gift = Math.floor(d * GIFT_RATE), net = d - C.total, netG = net - gift;
   var in1 = Math.min(d, T1), in2 = Math.max(0, Math.min(d, T2) - T1), in3 = Math.max(0, d - T2);
   var h = '<div class="wr">';
   h += '<p class="wr-st ok">' + man(d) + ' 기부' + (dis ? ' · 특별재난지역' : '') + '면 돌려받는 세금</p>';
   h += '<p class="wr-big">' + won(C.total).replace('원', '') + '<small>원</small></p>';
-  h += '<p>소득세 ' + won(C.nat) + ' + 지방소득세 ' + won(C.loc) + ' · 기부액의 ' + pct(C.total / d) + '</p>';
+  if (Y27 && !LOC_2027) h += '<p>소득세 ' + won(C.nat) + ' · 기부액의 ' + pct(C.total / d) + ' · ' + C.zname + ' 기준</p>';
+  else h += '<p>소득세 ' + won(C.nat) + ' + 지방소득세 ' + won(C.loc) + ' · 기부액의 ' + pct(C.total / d) + '</p>';
   h += '<table><tr><th>구간</th><th>들어간 금액</th><th>소득세 공제</th></tr>'
     + '<tr><td>10만원까지 × 110분의 100</td><td>' + won(in1) + '</td><td>' + won(C.a) + '</td></tr>'
-    + '<tr><td>10만원 초과 20만원까지 × 40%</td><td>' + won(in2) + '</td><td>' + won(C.b) + '</td></tr>'
-    + '<tr><td>20만원 초과 × ' + (dis ? '30%(특별재난지역)' : '15%') + '</td><td>' + won(in3) + '</td><td>' + won(C.c) + '</td></tr>'
+    + '<tr><td>10만원 초과 20만원까지 × ' + (Y27 ? pct(C.mid) : '40%') + '</td><td>' + won(in2) + '</td><td>' + won(C.b) + '</td></tr>'
+    + '<tr><td>20만원 초과 × ' + (dis ? '30%(특별재난지역)' : (Y27 ? pct(C.top) : '15%')) + '</td><td>' + won(in3) + '</td><td>' + won(C.c) + '</td></tr>'
     + '<tr><th>소득세 공제 합계</th><td></td><th>' + won(C.nat) + '</th></tr>'
-    + '<tr><td>지방소득세(소득세 공제의 10%)</td><td></td><td>' + won(C.loc) + '</td></tr></table>';
+    + (Y27 && !LOC_2027 ? '<tr><td>지방소득세(소득세 공제의 10%) — 연장이 공포되면 더 받는 금액, 위 합계에는 넣지 않음</td><td></td><td>' + won(C.loc) + '</td></tr></table>' : '<tr><td>지방소득세(소득세 공제의 10%)</td><td></td><td>' + won(C.loc) + '</td></tr></table>');
   h += '<table><tr><th>내 돈 흐름</th><th>금액</th></tr>'
     + '<tr><td>기부액</td><td>' + won(d) + '</td></tr>'
     + '<tr><td>돌려받는 세금</td><td>−' + won(C.total) + '</td></tr>'
@@ -145,19 +172,24 @@ function run(){
   var rows = [100000, 200000, 300000, 500000, 1000000];
   if (rows.indexOf(d) < 0) { rows.push(d); rows.sort(function(x, y){ return x - y; }); }
   var tb = '<table><tr><th>기부액</th><th>돌려받는 세금</th><th>비율</th></tr>';
-  for (var i = 0; i < rows.length; i++) { var cc = credit(rows[i], dis); tb += '<tr' + (rows[i] === d ? ' style="font-weight:800"' : '') + '><td>' + man(rows[i]) + '</td><td>' + won(cc.total) + '</td><td>' + pct(cc.total / rows[i]) + '</td></tr>'; }
+  for (var i = 0; i < rows.length; i++) { var cc = calcOne(rows[i]); tb += '<tr' + (rows[i] === d ? ' style="font-weight:800"' : '') + '><td>' + man(rows[i]) + '</td><td>' + won(cc.total) + '</td><td>' + pct(cc.total / rows[i]) + '</td></tr>'; }
   h += tb + '</table>';
-  var y = new Date().getFullYear();
+  var y = KST_YEAR;
   h += '<p>' + y + '년 12월 31일까지 기부한 금액이 ' + y + '년 소득에서 공제됩니다(「지출한 해당 과세연도」).</p>';
-  h += '<p class="warn">공제액은 그해 종합소득산출세액이 한도입니다(제58조제2항). 사업자는 10만원을 넘는 부분을 세액공제 대신 손금에 넣습니다(제1항 단서). 지방소득세 공제 조항(지방세특례제한법 제167조의2제1항)은 부칙상 2026년 12월 31일까지 적용됩니다' + (y > 2026 ? ' — 올해 기부분에 연장됐는지 확인하세요.' : '.') + '</p>';
+  h += '<p class="warn">공제액은 그해 종합소득산출세액이 한도입니다(제58조제2항). 사업자는 10만원을 넘는 부분을 세액공제 대신 손금에 넣습니다(제1항 단서). 지방소득세 공제 조항(지방세특례제한법 제167조의2제1항)은 부칙상 2026년 12월 31일까지 적용됩니다' + (y > 2026 ? (LOC_2027 ? '.' : ' — 2026년 12월 25일에 확인한 법에는 연장이 없어 2027년 기부분의 지방소득세 ' + won(C.loc) + '은 돌려받는 세금에 넣지 않았습니다. 연장이 공포되면 그만큼 더 받습니다.') : '.') + '</p>';
+  if (Y27) h += '<p class="wt-s">2027년 1월 1일 이후 기부분은 조세특례제한법 제58조제1항(법률 제22152호)의 권역별 공제율로 계산했습니다. 2026년 12월 31일까지 기부한 금액은 종전 공제율(10만~20만원 40%, 초과 15%)입니다(같은 법 부칙 제51조).</p>';
   out.innerHTML = h + '</div>';
 }
 if (typeof document !== 'undefined' && document.getElementById('gh-go')) {
   document.getElementById('gh-go').onclick = run;
+  /* 2027-01-01 00:00 KST 부터 권역 선택을 보여 준다. 그 전에는 지금 화면 그대로다. */
+  if (Y27 && document.getElementById('gh-desc')) document.getElementById('gh-desc').textContent = '10만원까지는 110분의 100, 10만원 초과 20만원까지 40%(3·4권역 등 50%), 그 위는 15%(4권역 등 25%, 특별재난지역 30%)를 소득세에서 공제' + (LOC_2027 ? '하고 지방소득세 10%를 더 뺍니다.' : '합니다. 지방소득세 10% 공제는 적용기한(2026년 12월 31일) 연장이 공포돼야 더해집니다.') + ' 2027년 1월 1일 이후 기부분 기준입니다.';
+  if (Y27 && document.getElementById('gh-basis')) document.getElementById('gh-basis').textContent = '조세특례제한법 제58조(법률 제22152호, 2027년 1월 1일 이후 기부분)' + (LOC_2027 ? '와 지방세특례제한법 제167조의2' : '') + ' 기준입니다.';
+  if (Y27 && document.getElementById('gh-zonebox')) { document.getElementById('gh-zonebox').style.display = ''; document.getElementById('gh-zone').onchange = function(){ if (document.getElementById('gh-out').innerHTML) run(); }; }
   var cs = document.querySelectorAll('#gh-chips button');
   for (var i = 0; i < cs.length; i++) cs[i].onclick = function(){ document.getElementById('gh-amt').value = this.getAttribute('data-v'); run(); };
 }
-if (typeof module !== 'undefined') module.exports = { credit: credit };
+if (typeof module !== 'undefined') module.exports = { credit: credit, credit27: credit27 };
 })();
 </script>
 </div>

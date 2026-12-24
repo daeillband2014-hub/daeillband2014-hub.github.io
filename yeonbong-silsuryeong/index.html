@@ -144,14 +144,21 @@ var TAX=[[770,0,0,0,0,0,0,0,0,0,0,0],[775,0,0,0,0,0,0,0,0,0,0,0],[780,0,0,0,0,0,
  // 2033년부터는 본칙 제88조제3항의 1천분의 65(=6.5%)를 절반씩 나눈 값.
  // 표로 두는 이유: 매년 손으로 고치면 고치는 걸 잊는 해에 조용히 틀린다.
  var PEN={2026:0.0475,2027:0.0500,2028:0.0525,2029:0.0550,2030:0.0575,2031:0.0600,2032:0.0625};
- var YR=new Date().getFullYear();
+ // 연도는 한국 시각(KST, UTC+9)으로 읽는다. 기기 시간대가 달라도 2027-01-01 00:00 KST 에 넘어간다.
+ var YR=new Date(Date.now()+9*3600*1000).getUTCFullYear();
  var penRate = PEN[YR] || (YR<2026 ? 0.045 : 0.065);
  // ★health·care 는 해마다 12월에 바뀐다 — 건강보험료율(건보법 시행령 제44조)은
  // 개정 12회 중 9회가, 장기요양보험료율(노인장기요양보험법 시행령 제4조)은
  // 개정 10회 전부가 12월이었다. 국민연금만 PEN 표로 자동이라 "요율은 코드가
  // 알아서 넘어간다"고 느끼기 쉬운데 아래 둘은 사람이 고쳐야 한다.
  // 12월 말 관보를 보고 갱신할 것. (2팀이 개정 이력을 세어 잡음, 2026-09-12)
- var R={pension:penRate,health:0.03595,care:0.1314,employ:0.009};
+ // 연도별 요율표. 2027년 줄: 2026-12-25 에 법제처 시행일 법령으로 확인 — 국민건강보험법 시행령 제44조(1만분의 719),
+ // 노인장기요양보험법 시행령 제4조(100만분의 9,448), 보험료징수법 시행령 제12조제1항제2호(1천분의 18) 모두
+ // 2027년 적용 개정 공포본이 없어 2026년 값 그대로다. 개정이 공포되면 2027 줄만 고친다.
+ var RATES={2026:{health:0.03595,care:0.1314,employ:0.009},
+            2027:{health:0.03595,care:0.1314,employ:0.009}};
+ var RY=RATES[YR]||RATES[2027];
+ var R={pension:penRate,health:RY.health,care:RY.care,employ:RY.employ};
  // ★국민연금 기준소득월액 상·하한 — 시행령 제5조제3항 고시, 적용기간 7월~다음 해 6월(제4항).
  // 보건복지부 고시 제2026-31호(2026.2.2) — 2026.7.1~2027.6.30 적용.
  // ★4dae-boheom-calc/index.html 에도 같은 두 줄이 있다. 한쪽만 고치면 같은 월급에 다른 답이 나온다.
@@ -215,7 +222,9 @@ var TAX=[[770,0,0,0,0,0,0,0,0,0,0,0],[775,0,0,0,0,0,0,0,0,0,0,0],[780,0,0,0,0,0,
    h+='<tr><td style="padding:7px 0;color:#4E5968;border-bottom:1px solid #F1EAF8">'+rows[i][0]+'</td><td style="padding:7px 0;text-align:right;font-weight:700;border-bottom:1px solid #F1EAF8">'+won(rows[i][1])+'</td></tr>';
   }
   h+='<tr><td style="padding:9px 0;font-weight:700">공제 합계</td><td style="padding:9px 0;text-align:right;font-weight:800">'+won(sum)+'</td></tr>';
-  h+='</table></div>';
+  h+='</table>';
+  if(YR>=2027){h+='<p style="font-size:12.5px;color:#8B95A1;line-height:1.6;margin-top:10px">'+YR+'년 요율로 계산했습니다. 국민연금 본인 부담은 '+pct(R.pension,2)+'입니다(국민연금법 부칙 법률 제20903호 제4조제1항). 건강보험·장기요양·고용보험 요율은 2026년 12월 25일에 확인한 시행령에 2027년 개정이 없어 2026년과 같습니다.</p>';}
+  h+='</div>';
   document.getElementById('out').innerHTML=h;
  }
  function kr(n){n=Math.round(n);if(n<=0)return '';var e=Math.floor(n/100000000),m=Math.floor((n%100000000)/10000),w=n%10000,s='';if(e)s+=e.toLocaleString('ko-KR')+'억 ';if(m)s+=m.toLocaleString('ko-KR')+'만';if(w)s+=(m||e?' ':'')+w.toLocaleString('ko-KR');return '= '+s.trim()+'원';}
@@ -235,6 +244,8 @@ var TAX=[[770,0,0,0,0,0,0,0,0,0,0,0],[775,0,0,0,0,0,0,0,0,0,0,0],[780,0,0,0,0,0,
 
 <section class="webseo">
 <h2>연봉 실수령액 계산기</h2>
+<p class="note" id="y27-note" style="display:none"><strong>2027년 1월 1일부터 달라진 것</strong> — ① 국민연금 본인 부담이 4.75퍼센트에서 5.00퍼센트로 올랐습니다(국민연금법 부칙 법률 제20903호 제4조제1항). 위 계산기는 2027년 요율로 계산하므로 아래 본문의 2026년 실수령 예시보다 국민연금만큼 적게 나옵니다. ② 건강보험·장기요양·고용보험 요율은 2026년 12월 25일에 확인한 시행령에 2027년 개정이 없어 그대로입니다. ③ 배우자·부양가족 기본공제의 소득 요건이 2027년 과세기간부터 소득금액 100만원(근로소득만 있으면 총급여 500만원) 이하에서 소득금액 300만원(총급여 750만원) 이하로 넓어졌습니다. 2026년 과세기간(2027년 초 연말정산)은 종전 100만원·500만원입니다(소득세법 제50조제1항제2호·제3호, 법률 제22151호 부칙 제20조). 아래 본문의 4.75퍼센트와 100만원·500만원 설명은 2026년 기준으로 쓴 것입니다.</p>
+<script>(function(){var d=new Date(Date.now()+9*3600*1000);if(d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate()>=20270101){var e=document.getElementById("y27-note");if(e)e.style.display="";}})();</script>
 <h3>10초 요약</h3>
 <p>세전 연봉에서 【4대보험 + 소득세 + 지방소득세】를 빼면 실수령액입니다.</p>
 <p><strong>【소득세는 요율이 아니라 표로 정해집니다.】 같은 월급이라도 부양가족 수에 따라 다릅니다.</strong></p>

@@ -99,7 +99,21 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
       한정된 단서다. 해가 바뀌면 시행령을 다시 봐야 한다. 그래서 연도를 코드가 읽어
       2026년이 아니면 그 사실을 화면에 밝힌다 — 모르면 틀린 답을 주는 것보다 안 주는 게 낫다. */
  var RATIO_YEAR = 2026;
- var THIS_YEAR = new Date().getFullYear();
+ /* 연도는 한국 시각(KST, UTC+9)으로 읽는다. 2027-01-01 00:00 KST 부터 2027년분으로 계산한다. */
+ var THIS_YEAR = new Date(Date.now() + 9*3600*1000).getUTCFullYear();
+ /* ★2027년분(2027. 6. 1. 성립) — 2026-12-25 에 법제처 시행일 법령으로 확인한 상태:
+      · 세율 특례(제111조의2)는 법률 제17769호 부칙 제2조로 2026. 12. 28.까지 성립한 납세의무에 한정. 연장 공포 없음.
+      · 1세대 1주택 비율 43~45%(시행령 제109조제1항제2호 단서)는 2026년 성립분 한정. 2027년분 단서 없음.
+        (이 단서는 2023.6.30 · 2024.5.28 · 2025.5.27 · 2026.5.29 에 해마다 다시 정해졌다.)
+    과세기준일이 6월 1일이고 단서가 해마다 다시 정해져 왔으므로, 공포 전에는 2026년 방식 금액을 본 금액으로 두고
+    「연장되지 않으면」 금액을 덧글로 함께 보여 준다. 아래 한 줄만 바꾸면 된다.
+      'pending'  : 연장 공포 전 — 본 금액은 2026년 방식, 덧글로 법령 그대로(비율 60% · 일반세율) 금액
+      'extended' : 2026년과 같은 특례가 2027년분에도 공포됨 — 2026년 방식만, 덧글 없음
+      'ended'    : 연장되지 않는 것으로 확정 — 본 금액이 비율 60% · 일반세율 */
+ var ONE_HOUSE_2027 = 'pending';
+ var Y27 = THIS_YEAR >= 2027;
+ var P27 = Y27 && ONE_HOUSE_2027 === 'pending';
+ var E27 = Y27 && ONE_HOUSE_2027 === 'ended';
 
  function won(n){return Math.round(n).toLocaleString('ko-KR')+'원';}
 
@@ -132,20 +146,21 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
   var out = document.getElementById('out');
   if(std <= 0){ out.innerHTML=''; return; }
 
-  var ratio = isOne ? ratioOne(std) : 0.60;
+  var ratioOk = !E27, rateOk = !E27;
+  var ratio = (isOne && ratioOk) ? ratioOne(std) : 0.60;
   var base  = std * ratio;
 
   /* ★세율 특례는 시가표준액 9억원 이하만이다(제111조의2제1항).
      비율 43~45% 는 1세대 1주택이면 9억 초과도 적용되므로 둘의 조건이 다르다.
      여기를 같이 묶으면 9억 초과 1주택에서 세금을 실제보다 적게 말하게 된다. */
-  var canSpecial = isOne && std <= 900000000;
+  var canSpecial = isOne && std <= 900000000 && rateOk;
   var tax = canSpecial ? specialTax(base) : normalTax(base);
   var full = normalTax(base);
   var full27 = normalTax(std * 0.60); /* 2027년분: 시행령 제109조제1항제2호 본문 60% + 제111조제1항제3호나목 일반세율 */
 
   var h = '<div class="rcard">';
   h += '<div class="big">'+won(tax)+'</div>';
-  h += '<div class="sub2">'+THIS_YEAR+'년 주택 재산세 본세 (한 해치)</div>';
+  h += '<div class="sub2">'+THIS_YEAR+'년 주택 재산세 본세 (한 해치'+((P27 && isOne)?' · 2026년과 같은 특례가 이어질 때':'')+')</div>';
   h += '<div class="row"><span class="k">시가표준액</span><span class="v">'+won(std)+'</span></div>';
   h += '<div class="row"><span class="k">공정시장가액비율</span><span class="v">'+(ratio*100).toFixed(0)+'%</span></div>';
   h += '<div class="row"><span class="k">과세표준</span><span class="v">'+won(base)+'</span></div>';
@@ -163,7 +178,21 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
    h += '<div class="row"><span class="k">9월에 낼 금액</span><span class="v">'+won(tax/2)+'</span></div>';
   }
 
-  if(isOne && std > 900000000){
+  if(P27 && isOne){
+   /* 2027년분 · 연장 공포 전: 본 금액은 2026년 방식, 법령 그대로 계산한 금액을 덧글로 함께 보여 준다. */
+   h += '<div class="row"><span class="k">연장되지 않으면</span><span class="v">'+won(full27)+'</span></div>';
+   h += '<div class="warn"><b>1세대 1주택 특례는 2026년분까지로 적혀 있고, 2027년분 연장은 아직 공포 전입니다.</b> '
+      + '위 금액은 2026년과 같은 특례(공정시장가액비율 43~45%, 시가표준액 9억원 이하는 특례세율)가 2027년분에도 정해질 때의 금액입니다. '
+      + '연장되지 않으면 비율 60%에 일반세율을 적용해 <b>'+won(full27)+'</b>입니다'
+      + '(지방세법 제111조의2와 법률 제17769호 부칙 제2조, 같은 법 시행령 제109조제1항제2호 단서). '
+      + '비율 단서는 2023년부터 해마다 5~6월에 다시 정해졌지만, 2026년 12월 25일에 확인한 법령에는 2027년분이 없습니다. '
+      + '재산세는 6월 1일 기준으로 7월·9월에 부과되므로 그 전에 법령을 다시 확인하십시오.</div>';
+  }
+  if(E27 && isOne){
+   h += '<div class="warn"><b>2027년분은 비율 60% · 일반세율로 계산했습니다.</b> '
+      + '1세대 1주택 세율 특례(지방세법 제111조의2)와 공정시장가액비율 43~45%(같은 법 시행령 제109조제1항제2호 단서)는 2026년분까지 적용됐습니다.</div>';
+  }
+  if(isOne && std > 900000000 && ratioOk){
    /* ★2026-09-12 추가. 9억 경계에 계단이 있다는 것을 금액으로 보여준다.
       비율은 9억을 넘어도 45%라 과세표준이 그대로인데 세율표만 일반으로 갈아탄다.
       9억이면 787,500원, 9억+1원이면 990,000원이다. 1원 차이로 202,500원이 뛴다.
@@ -177,7 +206,7 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
       + '과세표준은 그대로인데 세율표만 바뀌어 생기는 차이입니다. '
       + '공시가격은 해마다 바뀌니 9억원 언저리라면 그해 고지서를 확인해 보십시오.</div>';
   }
-  if(canSpecial){
+  if(canSpecial && !Y27){
    h += '<div class="warn"><b>이 특례세율에는 유효기간이 붙어 있습니다.</b> '
       + '법률 제17769호 부칙 제2조가 "시행일부터 6년이 되는 날까지 성립한 납세의무"로 한정하고, '
       + '법제처 조문에 <b>2026년 12월 28일까지 유효</b>하다고 표시돼 있습니다. '
@@ -186,7 +215,7 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
       + '그래서 지금 법령 그대로면 2027년분은 <b>비율 60%에 일반세율(제111조제1항제3호나목)을 곱해 '+won(full27)+'</b>입니다. '
       + '연장 여부는 확정되지 않았습니다.</div>';
   }
-  if(THIS_YEAR !== RATIO_YEAR){
+  if(THIS_YEAR !== RATIO_YEAR && THIS_YEAR !== 2027){ /* 2027년분은 위 ONE_HOUSE_2027 상태별 안내가 대신한다 */
    h += '<div class="warn"><b>'+THIS_YEAR+'년 공정시장가액비율을 확인하셔야 합니다.</b> '
       + '이 계산기에 넣은 1세대 1주택 비율(43~45%)은 시행령이 <b>'+RATIO_YEAR+'년에 성립하는 납세의무</b>로 '
       + '한정해 정한 값입니다. 해가 바뀌면 비율이 달라질 수 있으니 그해 시행령 제109조를 보고 판단하십시오.</div>';
@@ -196,6 +225,13 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
   out.innerHTML = h;
  }
 
+ if(P27 || E27){
+  /* 선택지 글도 2027년분 상태에 맞춘다. */
+  var oneSel = document.getElementById('one');
+  if(oneSel && oneSel.options && oneSel.options.length === 2){
+   oneSel.options[0].text = P27 ? '네 (43~45% · 특례세율 — 2027년분 연장은 공포 전)' : '네 (2027년분부터 60% · 일반세율)';
+  }
+ }
  document.getElementById('go').addEventListener('click', calc);
  document.getElementById('std').addEventListener('keydown', function(e){ if(e.key==='Enter') calc(); });
  document.getElementById('one').addEventListener('change', calc);
@@ -212,6 +248,8 @@ gtag('js',new Date());gtag('config','G-JGPX0P88ML');</script><!--/ga4-->
 <script>(adsbygoogle = window.adsbygoogle || []).push({});</script></div>
 <section class="webseo">
 <h2>재산세 계산기</h2>
+<p class="note" id="y27-note" style="display:none"><strong>2027년분 재산세에 대해</strong> — 위 계산기는 2027년 1월 1일부터 2027년분(2027년 6월 1일 기준)을 계산합니다. 1세대 1주택 세율 특례(지방세법 제111조의2)는 법률 제17769호 부칙 제2조에 따라 2026년 12월 28일까지 성립한 납세의무에만 적용되고, 1세대 1주택 공정시장가액비율 43~45퍼센트(지방세법 시행령 제109조제1항제2호 단서)도 2026년에 성립하는 납세의무에 한정돼 있습니다. 2026년 12월 25일에 확인한 법령에는 2027년분 연장이 없습니다. 다만 비율 단서는 2023년부터 해마다 5~6월에 다시 정해져 왔으므로, 계산기는 2026년과 같은 특례가 이어질 때의 금액을 먼저 보여 주고 연장되지 않을 때의 금액(비율 60퍼센트, 일반세율)을 그 아래에 함께 보여 줍니다. 연장 여부는 정해지지 않았습니다.</p>
+<script>(function(){var d=new Date(Date.now()+9*3600*1000);if(d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate()>=20270101){var e=document.getElementById("y27-note");if(e)e.style.display="";}})();</script>
 <h3>10초 요약</h3>
 <p><strong>【재산세는 6월 1일에 그 집을 가지고 있던 사람이 한 해치를 전부 냅니다.】 일할로 나누지 않습니다.</strong></p>
 <p>금액은 시가표준액에 공정시장가액비율을 곱해 과세표준을 구한 뒤 세율표를 적용합니다. 1세대 1주택이면 비율도 낮고 세율도 낮습니다.</p>
